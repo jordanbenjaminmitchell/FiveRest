@@ -146,35 +146,69 @@ public class Main extends Activity {
         new AlertDialog.Builder(this).setTitle("Workout history").setView(v)
             .setPositiveButton("Close",null).show();
     }
+    int number(EditText field){
+        try { return Integer.parseInt(field.getText().toString()); }
+        catch(NumberFormatException ex){return -1;}
+    }
+    void fill(EditText field,int value){
+        field.setText(Integer.toString(value));
+        field.selectAll();
+    }
+    EditText entry(LinearLayout p,String name,int value,int min,int max){
+        label(p,name+"  ("+min+"–"+max+")",16,30,ink);
+        LinearLayout r=row(p);
+        EditText field=new EditText(this);
+        field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        field.setSingleLine(true);
+        field.setSelectAllOnFocus(true);
+        field.setGravity(Gravity.CENTER);
+        field.setTextSize(24);
+        field.setTextColor(ink);
+        field.setContentDescription(name);
+        fill(field,value);
+        button(r,"−",24,50,()->fill(field,Math.max(min,Math.min(max,number(field)-1))))
+            .setContentDescription("Decrease "+name);
+        r.addView(field,new LinearLayout.LayoutParams(0,dp(60),1.5f));
+        button(r,"+",24,50,()->fill(field,Math.max(min,Math.min(max,number(field)+1))))
+            .setContentDescription("Increase "+name);
+        return field;
+    }
     void edit(int index){
         int k=index<0?Math.min(4,s.count):index;
         LinearLayout p=new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        label(p,"Reps                       Rest (sec)",16,36,ink);
-        LinearLayout r=row(p);
-        NumberPicker a=new NumberPicker(this), b=new NumberPicker(this);
-        a.setMinValue(1);a.setMaxValue(99);a.setValue(reps[k]);
-        b.setMinValue(30);b.setMaxValue(90);b.setValue(rest[k]);
-        for(NumberPicker n:new NumberPicker[]{a,b}){
-            n.setWrapSelectorWheel(false);
-            r.addView(n,new LinearLayout.LayoutParams(0,-2,1));
-        }
+        p.setPadding(dp(12),0,dp(12),0);
+        EditText a=entry(p,"Reps",reps[k],1,99);
+        EditText b=entry(p,"Rest in seconds",rest[k],30,90);
         LinearLayout presets=row(p);
-        for(int n:new int[]{30,45,60,75,90}) button(presets,n+"s",14,48,()->b.setValue(n));
-        new AlertDialog.Builder(this).setTitle(index<0?"All five sets":"Set "+(index+1))
-            .setView(p).setNegativeButton("Cancel",null)
-            .setPositiveButton(index<0?"Apply to all":"Save",(d,w)->{
-                a.clearFocus();b.clearFocus();
-                for(int i=0;i<5;i++) if(index<0||index==i){
-                    int delta=b.getValue()-rest[i];
-                    reps[i]=a.getValue(); rest[i]=b.getValue();
-                    if(i==s.count-1 && s.active()){
-                        if(s.paused>0) s.paused=Math.max(1,s.paused+delta*1000L);
-                        else s.end+=delta*1000L;
-                    }
+        for(int n:new int[]{30,45,60,75,90}) button(presets,n+"s",14,48,()->fill(b,n));
+        ScrollView wrap=new ScrollView(this);
+        wrap.addView(p);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(index<0?"All five sets":"Set "+(index+1))
+            .setView(wrap).setNegativeButton("Cancel",null)
+            .setPositiveButton(index<0?"Apply to all":"Save",null).show();
+        View save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        save.setOnClickListener(v->{
+            int count=number(a), seconds=number(b);
+            if(count<1||count>99){a.requestFocus();a.setError("Enter 1–99 reps");return;}
+            if(seconds<30||seconds>90){b.requestFocus();b.setError("Enter 30–90 seconds");return;}
+            for(int i=0;i<5;i++) if(index<0||index==i){
+                int delta=seconds-rest[i];
+                reps[i]=count; rest[i]=seconds;
+                if(i==s.count-1 && s.active()){
+                    if(s.paused>0) s.paused=Math.max(1,s.paused+delta*1000L);
+                    else s.end+=delta*1000L;
                 }
-                refresh();
-            }).show();
+            }
+            refresh();
+            dialog.dismiss();
+        });
+        b.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        b.setOnEditorActionListener((v,id,event)->save.performClick());
+        b.requestFocus();
+        b.selectAll();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            |WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
     int current(){return s.active()?s.count-1:Math.min(4,s.count);}
     void refresh(){
