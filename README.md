@@ -4,6 +4,10 @@
 
 An offline Android timer for five sets. Starts at 10 reps and 60 seconds per set.
 
+Tap **Start workout** just before the first rep to include all five sets. Otherwise, the workout clock starts automatically with the first **GO**. It runs through rests and pauses, stops on the fifth **GO**, and saves with your reps. Undoing the fifth set resumes the clock. Undoing the first resets it. Rebooting clears an unfinished workout.
+
+FiveRest+ installs separately from the original FiveRest. Your original log remains in the old app.
+
 1. Tap **Edit all** or an individual set. Choose 1–99 reps and 30–90 seconds of rest. For single-rep intervals, choose one rep.
 2. Do the reps, then tap **GO**. The set is logged immediately. The countdown ends with a quiet double beep at your media volume. Do the next set when ready.
 3. Pause, skip a rest, or undo a set as needed. After the fifth set you can skip the cooldown and tap **Save workout**. History shows reps and configured rest times.

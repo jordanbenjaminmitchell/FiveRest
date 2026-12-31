@@ -17,11 +17,12 @@ public class Main extends Activity {
     final Handler handler=new Handler(Looper.getMainLooper());
     Session s=new Session();
     SharedPreferences prefs;
-    TextView clock, status, total, go, skip, undo, sound;
+    TextView elapsed, clock, status, total, go, skip, undo, sound;
     TextView[] slots=new TextView[5];
     ProgressBar bar;
     ToneGenerator tone;
     boolean beep;
+    int boot(){return android.provider.Settings.Global.getInt(getContentResolver(),"boot_count",-1);}
     long now(){return SystemClock.elapsedRealtime();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void color(View v,int c){
@@ -71,7 +72,9 @@ public class Main extends Activity {
         s.count=prefs.getInt("count",0);
         s.end=prefs.getLong("end",0);
         s.paused=prefs.getLong("pause",0);
-        if(s.end>now()+90000) s.skip();
+        s.began=prefs.getLong("began",-1);
+        s.finished=prefs.getLong("finished",-1);
+        if(s.finished<0 && prefs.getInt("boot",-1)!=boot()) s=new Session();
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         try { tone=new ToneGenerator(AudioManager.STREAM_MUSIC,38); }
         catch(RuntimeException ignored){}
@@ -90,6 +93,10 @@ public class Main extends Activity {
         sound=button(head,"",14,48,()->{ beep=!beep; if(beep) chime(); refresh(); });
         button(head,"History",14,48,this::history);
         total=label(p,"",17,34,ink);
+        elapsed=button(p,"",19,52,()->{
+            if(s.began<0){s.begin(now()); refresh();}
+        });
+        elapsed.setTextColor(lime);
         LinearLayout strip=row(p);
         for(int i=0;i<5;i++){
             int index=i;
@@ -124,7 +131,7 @@ public class Main extends Activity {
         if(s.active()) s.toggle(now());
         else if(s.count==5){
             String line=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date())
-                +"   •   "+sum()+" reps\n"+Arrays.toString(reps)+"\nRest (s)  "+Arrays.toString(rest);
+                +"   •   "+sum()+" reps   •   "+s.duration(now())+"\n"+Arrays.toString(reps)+"\nRest (s)  "+Arrays.toString(rest);
             String log=line+"\n\n"+prefs.getString("log","");
             prefs.edit().putString("log",log.substring(0,Math.min(log.length(),50000))).apply();
             s=new Session();
@@ -183,20 +190,26 @@ public class Main extends Activity {
             v.setTextColor(focus?bg:i<s.count?lime:ink);
         }
         e.putInt("count",s.count).putLong("end",s.end).putLong("pause",s.paused)
+          .putLong("began",s.began).putLong("finished",s.finished).putInt("boot",boot())
           .putBoolean("sound",beep).apply();
         sound.setText(beep?"Beep on":"Beep off");
         total.setText(s.count+" / 5 sets    •    "+sum()+" reps logged");
         status.setText(done?"WORKOUT COMPLETE":active?(s.paused>0?"PAUSED":"REST")+"   /   SET "+s.count:
             "SET "+(k+1)+"   /   DO "+reps[k]+" REPS");
-        go.setText(done?"Save workout":active?(s.paused>0?"Resume":"Pause"):
+        go.setText(done?"Save workout":active?(s.paused>0?"Resume rest":"Pause rest"):
             "GO   ·   Log "+reps[k]+" & rest");
         color(go,active?card:lime);go.setTextColor(active?ink:bg);
         skip.setEnabled(active);skip.setAlpha(active?1f:.35f);
-        undo.setEnabled(s.count>0);undo.setAlpha(s.count>0?1f:.35f);
-        getWindow().getDecorView().setKeepScreenOn(s.end!=0 || (s.count>0&&!done&&s.paused==0));
+        undo.setText(s.count==0?"Reset clock":"Undo set");
+        undo.setEnabled(s.began>=0);undo.setAlpha(s.began>=0?1f:.35f);
+        elapsed.setClickable(s.began<0);
+        elapsed.setFocusable(s.began<0);
+        getWindow().getDecorView().setKeepScreenOn(s.end!=0 || (s.began>=0&&!done&&s.paused==0));
         drawTime();
     }
     void drawTime(){
+        String time=s.began<0?"Start workout":(s.finished>=0?"Total time   ":"Workout   ")+s.duration(now());
+        if(!time.contentEquals(elapsed.getText())) elapsed.setText(time);
         int seconds=rest[current()];
         long ms=s.active()?s.left(now()):s.count==5?0:seconds*1000L;
         long n=(ms+999)/1000;
@@ -206,7 +219,7 @@ public class Main extends Activity {
     final Runnable ticker=new Runnable(){
         public void run(){
             if(s.tick(now())) {chime();refresh();}
-            else if(s.end!=0) drawTime();
+            else if(s.end!=0 || (s.began>=0 && s.finished<0)) drawTime();
             handler.postDelayed(this,100);
         }
     };

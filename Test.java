@@ -22,5 +22,23 @@ public class Test {
         s.start(now,30);
         s.skip();
         assert s.count==5 && !s.active();
+        s=new Session();
+        assert s.duration(60000).equals("0:00");
+        for(int i=0;i<5;i++){
+            s.start(1000+105000*i,60);
+            if(i<4) s.skip();
+        }
+        assert s.duration(421000).equals("7:00");
+        assert s.duration(481000).equals("7:00");
+        s.undo();
+        assert s.duration(482000).equals("8:01");
+        while(s.count>0) s.undo();
+        assert s.elapsed(500000)==0;
+        s.begin(0);
+        s.start(20000,60);
+        s.toggle(30000);
+        assert s.duration(70000).equals("1:10");
+        s.undo();
+        assert s.began==-1;
     }
 }
